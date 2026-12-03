@@ -1,0 +1,41 @@
+{
+  "name": "divvy-wrapped",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -p 3210",
+    "build": "next build",
+    "start": "next start -p ${PORT:-3210}",
+    "shots": "node scripts/shots-v2.mjs",
+    "beats": "python3 scripts/make-beats.py",
+    "shots:pages": "node scripts/shots-pages.mjs"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^11.1.12",
+    "@netlify/database": "^2.0.4",
+    "@noble/curves": "^1.9.7",
+    "@noble/hashes": "^1.8.0",
+    "bs58": "^6.0.0",
+    "motion": "^14.14.0",
+    "next": "^16.5.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "*",
+    "@types/react": "*",
+    "playwright": "*",
+    "typescript": "*"
+  },
+  "engines": {
+    "node": ">=20.9"
+  },
+  "browserslist": [
+    "chrome >= 87",
+    "edge >= 88",
+    "firefox >= 78",
+    "safari >= 14",
+    "ios_saf >= 14",
+    "samsung >= 14"
+  ]
+}

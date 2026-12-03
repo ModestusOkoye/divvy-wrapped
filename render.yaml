@@ -1,0 +1,15 @@
+# Render free web service (backup option). Free instances sleep after 15 min idle; first visit after that waits ~1 min.
+services:
+  - type: web
+    name: divvy-wrapped
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
+# Note: off Netlify, the wrap cache and leaderboard use local files (./wrap-cache), which Render's free disk wipes on restart.

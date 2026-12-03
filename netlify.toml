@@ -1,0 +1,10 @@
+# Netlify (recommended free host). Netlify auto-detects Next.js and uses its OpenNext adapter: no plugin to install.
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "20"
+  NEXT_TELEMETRY_DISABLED = "1"
+
+# Data (wrap cache, bets, leaderboard) lives in Netlify Database; migrations in netlify/database/migrations apply on deploy.

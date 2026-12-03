@@ -1,0 +1,11 @@
+node_modules
+.next
+.env*
+dev.log
+wrap-cache
+*.tsbuildinfo
+next-env.d.ts
+dev.log
+
+# Local Netlify folder
+.netlify
