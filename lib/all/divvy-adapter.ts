@@ -3,13 +3,15 @@ import { store } from "../store";
 
 // A wallet with a long history can outlast the page's time limit. Hand it to a background
 // function (up to 15 min) that finishes the read and caches it; the next visit is instant.
+let origin = "";
+export const setOrigin = (o: string) => { if (/^https:\/\//.test(o)) origin = o; };
 async function kick(wallet: string) {
-  const base = process.env.URL; if (!base) return;
+  const base = origin || process.env.URL || process.env.DEPLOY_PRIME_URL; if (!base) return;
   const st = await store(); const mk = `dvwarm/${wallet}`;
   const last = await st.get(mk).catch(() => null);
   if (last?.at && Date.now() - last.at < 10 * 60_000) return;
-  await st.set(mk, { at: Date.now() }).catch(() => {});
-  await fetch(`${base}/.netlify/functions/divvy-warm?w=${wallet}`, { method: "POST", signal: AbortSignal.timeout(2000) }).catch(() => {});
+  const r = await fetch(`${base}/.netlify/functions/divvy-warm?w=${wallet}`, { method: "POST", signal: AbortSignal.timeout(2000) }).catch(() => null);
+  if (r?.status === 202) await st.set(mk, { at: Date.now() }).catch(() => {});
 }
 
 import { r2, empty, bump, topN } from "./types";

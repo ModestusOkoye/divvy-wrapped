@@ -1,10 +1,12 @@
 import { getAllWrap } from "@/lib/all/aggregate";
 import { recordAll } from "@/lib/all/leaderboard";
 import { parseWallets } from "@/lib/all/params";
+import { setOrigin } from "@/lib/all/divvy-adapter";
 export const runtime = "nodejs";
 export const maxDuration = 26;
 export async function GET(req: Request) {
   const u = new URL(req.url);
+  setOrigin(u.origin);
   const { sol, evm, error } = parseWallets(u.searchParams);
   if (error) return Response.json({ error }, { status: 400 });
   try {

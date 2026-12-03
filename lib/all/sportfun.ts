@@ -95,7 +95,7 @@ export async function sportfun(addr: string, deadline: number, ctx: SyncCtx | nu
   const _rows = fresh, _cursor = { lo: st.lo, hi: st.hi, floor: st.floor };
   const y = st.rows.filter((r) => r[0] >= Y0 && r[0] < Y1);
   if (!y.length) {
-    if (failed && !prev) return empty(base, "error", "Base node was slow; open the wrap again to finish reading Sport.fun.");
+    if (failed && !prev && st.lo > head && st.hi <= was.hi) return empty(base, "error", "Base node was slow; open the wrap again to finish reading Sport.fun.");
     const d0 = new Date((headTs - (head - st.lo) * 2) * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
     return { ...empty(base, "empty", st.floor || st.lo <= start ? undefined : `No Sport.fun trades since ${d0}; older 2026 blocks are read next time.`), _rows, _cursor };
   }

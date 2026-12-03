@@ -3,6 +3,8 @@ import AllStory from "@/components/all/AllStory";
 import { getAllWrap } from "@/lib/all/aggregate";
 import { recordAll } from "@/lib/all/leaderboard";
 import { parseWallets } from "@/lib/all/params";
+import { setOrigin } from "@/lib/all/divvy-adapter";
+import { headers } from "next/headers";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 26;
@@ -27,6 +29,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
     <main className="land grain"><div className="land-top"><a href="/all"><img src="/brand/divvy-logo.svg" alt="Divvy" /></a></div>
       <h1 style={{ marginTop: "10vh", fontSize: 72 }}>Offside.</h1><p className="lead">{error}</p><a className="btn primary" style={{ marginTop: 20 }} href="/all">Back</a></main>
   );
+  const host = (await headers()).get("host"); if (host) setOrigin(`https://${host}`);
   const initial = await initialWrap(sol, evm, sp.test === "1");
   const q = [sol ? `sol=${sol}` : "", evm ? `evm=${evm}` : ""].filter(Boolean).join("&");
   return (
