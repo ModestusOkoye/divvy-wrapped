@@ -33,8 +33,8 @@ export default function AllHome() {
       return setErr("No wallet found in this browser. Paste your address instead.");
     }
     let got = false, cancelled = false;
-    if (sp) { try { const r = await sp.connect(); const pk = (r?.publicKey ?? sp.publicKey)?.toString(); if (pk) { setSol(pk); got = true; } } catch { cancelled = true; } }
-    if (ep) { try { const a: string[] = await ep.request({ method: "eth_requestAccounts" }); if (a?.[0]) { setEvm(a[0].toLowerCase()); got = true; } } catch { cancelled = true; } }
+    if (sp) { try { const r = await sp.connect(); const pk = (r?.publicKey ?? sp.publicKey)?.toString(); if (pk) { setSol((v) => (list(v).includes(pk) ? v : [...list(v), pk].join(", "))); got = true; } } catch { cancelled = true; } }
+    if (ep) { try { const a: string[] = await ep.request({ method: "eth_requestAccounts" }); if (a?.[0]) { const x = a[0].toLowerCase(); setEvm((v) => (list(v).map((y) => y.toLowerCase()).includes(x) ? v : [...list(v), x].join(", "))); got = true; } } catch { cancelled = true; } }
     setErr(got || !cancelled ? "" : "Wallet connection was cancelled.");
   };
   return (
@@ -46,12 +46,12 @@ export default function AllHome() {
       </motion.h1>
       <p className="lead">Slips, predictions, spins, packs and fantasy picks. Your whole 2026 in one wrap.</p>
       <form className="form" style={{ marginTop: 22 }} action="/all/w" method="get" onSubmit={(e) => { e.preventDefault(); go(); }}>
-        <div className="field"><input name="sol" aria-label="Solana wallet" placeholder="Solana wallet address" value={sol} onChange={(e) => { setSol(e.target.value); setErr(""); }} spellCheck={false} autoCapitalize="off" autoComplete="off" /></div>
-        <div className="field"><input name="evm" aria-label="0x wallet" placeholder="0x wallet address (optional)" value={evm} onChange={(e) => { setEvm(e.target.value); setErr(""); }} spellCheck={false} autoCapitalize="off" autoComplete="off" /></div>
+        <div className="field"><input name="sol" aria-label="Solana wallet" placeholder="Solana wallet (add more with commas)" value={sol} onChange={(e) => { setSol(e.target.value); setErr(""); }} spellCheck={false} autoCapitalize="off" autoComplete="off" /></div>
+        <div className="field"><input name="evm" aria-label="0x wallet" placeholder="0x wallet, optional (add more with commas)" value={evm} onChange={(e) => { setEvm(e.target.value); setErr(""); }} spellCheck={false} autoCapitalize="off" autoComplete="off" /></div>
         <button className="go" type="submit" style={{ padding: 16, borderRadius: 14, fontSize: 17 }}>Unwrap my 2026</button>
         <button className="ghost" type="button" onClick={connect}>Connect wallet (read-only)</button>
         {open && <div className="hint">Open this page inside your wallet app: <a href={open.phantom}>Phantom</a> · <a href={open.metamask}>MetaMask</a></div>}
-        {err ? <div className="err">{err}</div> : <div className="hint">No signing, no approvals. Read-only.</div>}
+        {err ? <div className="err">{err}</div> : <div className="hint">No signing, no approvals. Read-only. Bet from more than one wallet? Add up to 2 Solana and 3 0x and we blend them into one wrap.</div>}
       </form>
       <div className="land-links">
         <a href={`/all/w?${DEMO_Q}`}>👀 See an example</a>

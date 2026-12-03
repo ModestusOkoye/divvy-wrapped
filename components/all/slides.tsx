@@ -28,7 +28,7 @@ export const money = (n: number, sign = false) => {
 const moneyFull = (n: number, sign = false) => `${n < 0 ? "−" : sign && n > 0 ? "+" : ""}$${Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const num = (n: number) => n.toLocaleString("en-US");
 const date = (t?: number) => (t ? new Date(t * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }) : "");
-export const ANTHEM_FOR: Record<string, string> = { menace: "/audio/parlay.mp3", ripper: "/audio/streak.mp3", livewire: "/audio/streak.mp3", club: "/audio/club.mp3", oracle: "/audio/clutch.mp3", roller: "/audio/parlay.mp3", gaffer: "/audio/club.mp3", sharp: "/audio/clutch.mp3", machine: "/audio/volume.mp3", caller: "/audio/club.mp3", rookie: "/audio/rookie.mp3" };
+export const ANTHEM_FOR: Record<string, string> = { menace: "/audio/parlay.mp3", ripper: "/audio/streak.mp3", livewire: "/audio/streak.mp3", club: "/audio/club.mp3", oracle: "/audio/clutch.mp3", roller: "/audio/parlay.mp3", gaffer: "/audio/club.mp3", sharp: "/audio/clutch.mp3", machine: "/audio/volume.mp3", caller: "/audio/club.mp3", badbeat: "/audio/streak.mp3", rookie: "/audio/rookie.mp3" };
 export const shareLineAll = (w: AllWrap) => w.totals.bets
   ? `My 2026: ${money(w.totals.volumeUsd)} in play across ${w.totals.categories} kind${w.totals.categories === 1 ? "" : "s"} of betting${w.mix[0] ? `, ${pl(w.mix[0])} ${CAT[w.mix[0].cat].name}` : ""}. I'm a ${w.personality.name}. Next stop: @DivvyBet 👀`
   : "Unwrapped my 2026 betting year. Next stop: @DivvyBet 👀";
@@ -311,7 +311,9 @@ export function buildAllSlides(w: AllWrap, x: { standing?: AllStanding | null; a
   S.push({ id: "rank", title: "Leaderboard", bg: `radial-gradient(circle at 50% 30%, #3dffbf 0%, ${C.green} 30%, #00a874 65%, #04402f 100%)`, light: true, render: (c) => {
     const best = st?.ranks.filter((r) => r.rank).sort((a, b) => a.rank! / Math.max(1, a.of) - b.rank! / Math.max(1, b.of) || a.rank! - b.rank!)[0];
     const pct = st?.volumeMoreThanPct;
-    const head: [string, string, string] = st?.demo && pct != null ? ["If this were one person: more in play than", `${Math.round(pct * 100)}%`, `of the ${num(st.population)} real wallets on the board. (Demos aren't ranked.)`]
+    const tiny = !!st && !st.demo && st.population < 5;
+    const head: [string, string, string] = tiny ? ["You got here", "early.", st!.population <= 1 ? "First wallet on the board. Ranks fill in as more people open their wrap." : `Only ${num(st!.population)} wallets on the board so far. Ranks get real as more people open theirs.`]
+      : st?.demo && pct != null ? ["If this were one person: more in play than", `${Math.round(pct * 100)}%`, `of the ${num(st.population)} real wallets on the board. (Demos aren't ranked.)`]
       : pct != null && pct >= 0.5 ? ["More money in play than", `${Math.round(pct * 100)}%`, st!.population - 1 === 1 ? "of the other wallet that has opened this wrap." : `of the ${num(st!.population - 1)} other wallets that have opened this wrap.`]
       : best ? [best.title, `#${best.rank}`, `out of ${num(best.of)} wallets that have opened this wrap.`] : ["You're on", "the board.", "Ranks fill in as more people open their wrap."];
     return (
@@ -322,7 +324,7 @@ export function buildAllSlides(w: AllWrap, x: { standing?: AllStanding | null; a
         <In c={c} i={3} style={{ marginTop: 6 * c.s }}><Txt c={c} size={12} w={700} color="#02060eb0">{head[2]}</Txt></In>
         <Spacer />
         <div style={col({ gap: 6 * c.s })}>
-          {(st?.ranks ?? []).map((r, i) => (
+          {(tiny ? [] : st?.ranks ?? []).map((r, i) => (
             <In key={r.id} c={c} i={4 + i} from="right" style={F({ alignItems: "center", gap: 10 * c.s, background: r.rank === 1 ? C.ink : "rgba(255,255,255,.55)", color: r.rank === 1 ? "#fff" : C.ink, borderRadius: 12 * c.s, padding: `${7 * c.s}px ${10 * c.s}px` })}>
               <Tile c={c} ch={r.rank && r.rank < 100 ? String(r.rank) : "–"} size={28} kind={r.rank === 1 ? "ball" : "square"} color={r.rank === 1 ? C.amber : [C.green, C.amber, "#b7a6ff", C.red, "#fff", C.paper][i % 6]} />
               <Txt c={c} size={13} w={900} style={{ flexGrow: 1 }}>{r.title}</Txt>
@@ -340,7 +342,7 @@ export function buildAllSlides(w: AllWrap, x: { standing?: AllStanding | null; a
   S.push({ id: "recap", title: "Recap", bg: `radial-gradient(circle at 15% 5%, #0d4a3a 0%, #071a1a 35%, ${C.ink} 75%)`, render: (c) => {
     const pulls = ok.reduce((a, p) => a + (p.gacha?.pulls ?? 0), 0);
     const stats: [string, string, string][] = [
-      ["In play", money(w.totals.volumeUsd), C.amber], ["Profit/loss", money(w.totals.pnlUsd, true), w.totals.pnlUsd >= 0 ? C.green : "#ff8a85"],
+      ["In play", money(w.totals.volumeUsd), C.amber], ...(w.totals.pnlPlatforms?.length ? [["Profit/loss", money(w.totals.pnlUsd, true), w.totals.pnlUsd >= 0 ? C.green : "#ff8a85"] as [string, string, string]] : [["Platforms", String(w.totals.platforms), "#fff"] as [string, string, string]]),
       ["Moves", num(w.totals.bets), "#fff"], ["Kinds of betting", String(w.totals.categories), "#fff"],
     ];
     if (mix[0]) stats.push(["Mostly", `${pl(mix[0])} ${CAT[mix[0].cat].short}`, CAT[mix[0].cat].color]);

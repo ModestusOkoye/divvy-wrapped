@@ -18,10 +18,20 @@ async function throttle() {
   }
 }
 
-async function getJSON(url: string, limited: boolean, tries = 4): Promise<any> {
+let patient = false;
+// DivvyBet's API times out (408) when many heavy slip queries for one wallet run at once,
+// so at most MAX_LIVE requests are in flight at a time.
+const MAX_LIVE = 4; let live = 0; const waiters: (() => void)[] = [];
+async function slot<T>(f: () => Promise<T>): Promise<T> {
+  if (live >= MAX_LIVE) await new Promise<void>((r) => waiters.push(r));
+  live++;
+  try { return await f(); } finally { live--; waiters.shift()?.(); }
+}
+async function getJSON(url: string, limited: boolean, tries = patient ? 7 : 4): Promise<any> {
   for (let i = 0; i < tries; i++) {
     if (limited) await throttle();
-    const res = await fetch(url, { headers: { "user-agent": "divvy-wrapped-prototype/0.1" }, cache: "no-store" });
+    const res = await slot(() => fetch(url, { headers: { "user-agent": "divvy-wrapped-prototype/0.1" }, cache: "no-store", signal: AbortSignal.timeout(20_000) })).catch(() => null);
+    if (!res) { await new Promise((r) => setTimeout(r, 1500 * (i + 1))); continue; }
     if (res.status === 429 || res.status === 408 || res.status >= 500) { await new Promise((r) => setTimeout(r, 1500 * (i + 1))); continue; }
     if (!res.ok) throw new Error(`${res.status} ${url}`);
     return res.json();
@@ -67,25 +77,68 @@ export function classify(stake: number, payout: number, net: number): Outcome {
 
 function tokenOf(h: { name: string }) { return h.name.replace(/-OLD$/, ""); }
 
+let housesMem: { at: number; p: Promise<any> } | null = null;
 async function fetchHouses(): Promise<House[]> {
-  const raw = await getJSON(`${DIVVY}/houses`, true);
+  if (!housesMem || Date.now() - housesMem.at > CACHE_TTL_MS) { const p = getJSON(`${DIVVY}/houses`, true); housesMem = { at: Date.now(), p }; p.catch(() => (housesMem = null)); }
+  const raw = await housesMem.p;
   const arr: any[] = Array.isArray(raw) ? raw : raw.items ?? raw.houses ?? [];
   return arr.map((h) => ({ id: String(h.id), name: String(h.name ?? h.id), address: String(h.address ?? ""), token: String(h.currencyTokenSymbol ?? tokenOf({ name: String(h.name ?? "") })), price: h.price != null && !isNaN(Number(h.price)) ? Number(h.price) : null }));
 }
 
+// Slips come newest-first (by createdAt). We only need 2026, so paging stops once a page reaches
+// slips created before CUTOFF (a month of margin for early-2026 games bet in Dec 2025).
+// Settled slips are cached per wallet+house; later visits fetch only the new top pages, and an
+// unfinished first read resumes where it stopped instead of starting over.
+const CUTOFF = Date.parse(`${YEAR - 1}-12-01T00:00:00Z`);
+const BATCH = 4;
+const created = (x: Slip) => Date.parse(x.createdAt);
 async function fetchSlips(houseId: string, wallet: string, isActive: boolean) {
   const url = (skip: number) => `${DIVVY}/houses/${houseId}/slips?address=${wallet}&isActive=${isActive}&take=${PAGE}&skip=${skip}`;
+  const dedupe = (xs: Slip[]) => { const seen = new Set<string>(); return xs.filter((x) => (seen.has(x.id) ? false : (seen.add(x.id), true))); };
   const d0 = await getJSON(url(0), true);
   const meta: any = d0.meta ?? { count: d0.count, betAmount: d0.betAmount, payoutAmount: d0.payoutAmount, netAmount: d0.netAmount };
-  const items: Slip[] = [...(d0.items ?? [])];
+  const first: Slip[] = [...(d0.items ?? [])];
   const count = Number(meta?.count ?? 0);
-  if (items.length >= PAGE && count > items.length) {
-    const skips: number[] = []; for (let skip = PAGE; skip < count; skip += PAGE) skips.push(skip);
-    const pages = await Promise.all(skips.map((sk) => getJSON(url(sk), true)));
-    for (const d of pages) items.push(...(d.items ?? []));
+  const ended = (xs: Slip[]) => xs.length < PAGE || (!isActive && xs.length > 0 && created(xs[xs.length - 1]) < CUTOFF);
+  if (ended(first) || count <= first.length) return { meta, items: dedupe(first) };
+  const ck = `dvs/v2/${houseId}/${wallet}`;
+  const st = isActive ? null : await store();
+  type C = { count: number; upto: number; done: boolean; items: Slip[] };
+  const cache: C | null = st ? await st.get(ck).catch(() => null) : null;
+  let items = dedupe([...first, ...(cache?.items ?? [])]);
+  const save = async (upto: number, done: boolean) => { if (st) await st.set(ck, { count, upto, done, items: items.filter((x) => created(x) >= CUTOFF) } as C).catch(() => {}); };
+  // How many more pages until the cutoff, judging by how much time the last page spanned.
+  const guess = (pg: Slip[]) => {
+    if (!stopAt || pg.length < 2) return BATCH;
+    const a = created(pg[0]), b = created(pg[pg.length - 1]);
+    return Math.max(1, Math.min(BATCH, Math.ceil((b - CUTOFF) / Math.max(1, a - b))));
+  };
+  let stopAt = false;
+  const run = async (from: number, to: number, stopAtCutoff: boolean, onBatch: (reached: number, end: boolean) => Promise<void>) => {
+    stopAt = stopAtCutoff; let n = guess(first);
+    for (let k = from; k < to; k += PAGE * n) {
+      const skips: number[] = []; for (let j = k; j < Math.min(to, k + PAGE * n); j += PAGE) skips.push(j);
+      const pages = await Promise.all(skips.map((sk) => getJSON(url(sk), true).then((d) => (d.items ?? []) as Slip[])));
+      n = guess(pages[pages.length - 1]);
+      items = dedupe([...items, ...pages.flat()]);
+      const end = pages.some((pg) => (stopAtCutoff ? ended(pg) : pg.length < PAGE));
+      await onBatch(skips[skips.length - 1] + PAGE, end);
+      if (end) return true;
+    }
+    return false;
+  };
+  if (!cache) {
+    await run(PAGE, count, !isActive, async (r, end) => save(r, end || r >= count));
+    return { meta, items };
   }
-  const seen = new Set<string>();
-  return { meta, items: items.filter((x) => (seen.has(x.id) ? false : (seen.add(x.id), true))) };
+  // New slips land on top: fetch enough top pages to cover them, then (if the first read never
+  // finished) carry on from where it stopped, shifted by the number of new slips.
+  const delta = Math.max(0, count - cache.count);
+  if (delta + 1 > PAGE) await run(PAGE, Math.min(count, delta + PAGE), false, async () => {});
+  if (cache.done) { await save(count, true); return { meta, items }; }
+  const from = Math.max(PAGE, Math.floor((cache.upto + delta) / PAGE) * PAGE);
+  await run(from, count, true, async (r, end) => save(r, end || r >= count));
+  return { meta, items };
 }
 
 async function fetchHilo(wallet: string) {
@@ -124,6 +177,7 @@ export type Wrap = Awaited<ReturnType<typeof buildWrap>>;
 
 export async function buildWrap(walletRaw: string) {
   const wallet = walletRaw.trim();
+  const hiloP = fetchHilo(wallet);
   const houses = await fetchHouses();
   const perHouse = await Promise.all(
     houses.map(async (h) => {
@@ -131,7 +185,7 @@ export async function buildWrap(walletRaw: string) {
       return { h, settled, active };
     })
   );
-  const hilo = await fetchHilo(wallet);
+  const hilo = await hiloP;
   const priceBy = new Map<string, number>();
   for (const h of houses) if (h.price != null && !priceBy.has(h.token)) priceBy.set(h.token, h.price);
   for (const st of ["USDC", "USDT"]) if (!priceBy.has(st)) priceBy.set(st, 1);
@@ -146,7 +200,7 @@ export async function buildWrap(walletRaw: string) {
   const s2026: S[] = [];
   for (const { h, settled, active } of perHouse) {
     const n = settled.items.length + active.items.length;
-    allTimeSlips += n;
+    allTimeSlips += Math.max(settled.items.length, Number(settled.meta?.count ?? 0)) + active.items.length;
     if (!n) continue;
     const t = getTok(h.token);
     t.houses.push(h.name);
@@ -329,4 +383,13 @@ export async function getWrap(wallet: string, fresh = false): Promise<Wrap> {
   ).finally(() => inflight.delete(wallet));
   inflight.set(wallet, p);
   return p;
+}
+
+// Used by the background function: rebuild a slow wallet without the page's time limit, then cache it.
+export async function refreshWrap(wallet: string): Promise<Wrap> {
+  patient = true;
+  const data = await buildWrap(wallet);
+  mem.set(wallet, { at: Date.now(), data });
+  await (await store()).set(key(wallet), data).catch(() => {});
+  return data;
 }

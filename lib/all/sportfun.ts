@@ -64,7 +64,7 @@ export async function sportfun(addr: string, deadline: number, ctx: SyncCtx | nu
   const st: State = prev && prev.rows ? prev : { lo: head + 1, hi: head, floor: false, rows: [], tx: [] };
   const was = { hi: st.hi, lo: st.lo, floor: st.floor };
   const seen = new Set(st.tx ?? []);
-  const end = st.rows.length ? deadline - 3000 : Math.min(deadline - 3000, t0 + 9000);
+  const end = st.rows.length ? deadline - 3000 : Math.min(deadline - 3000, t0 + 13000);
   const add = (L: any[]) => { for (const l of L) { const id = `${l.transactionHash}:${l.logIndex}`; if (seen.has(id)) continue; const r = decode(l, user); if (r) { seen.add(id); st.rows.push(r); fresh.push({ raw_id: `sportfun:${user}:${id}`, time: r[0], inUsd: r2(r[2]), outUsd: r2(r[3]), outcome: "trade", label: r[1] === 0 ? "Bought player shares" : r[1] === 1 ? "Sold player shares" : "Swapped players", data: r }); } } };
   const ranges: [number, number, boolean][] = [];
   for (let a = st.hi + 1; a <= head; a += SPAN) ranges.push([a, Math.min(a + SPAN - 1, head), true]);

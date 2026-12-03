@@ -1,7 +1,7 @@
 import { lbPut, lbGet, lbList } from "../lbstore";
 import type { AllWrap } from "./aggregate";
 
-export type AllEntry = { key: string; sol: string | null; evm: string | null; platforms: string[]; bets: number; volumeUsd: number; pnlUsd: number; bestWinUsd: number; pulls: number; categories?: string[]; personality: string; updatedAt: string };
+export type AllEntry = { key: string; sol: string | null; evm: string | null; platforms: string[]; bets: number; volumeUsd: number; pnlUsd: number; bestWinUsd: number; pulls: number; categories?: string[]; combo?: string; wallets?: number; personality: string; updatedAt: string };
 export const ALL_BOARDS: { id: string; title: string; award: string; unit: string; value: (e: AllEntry) => number }[] = [
   { id: "volume", title: "Most money traded", award: "Whale Watch", unit: "USD", value: (e) => e.volumeUsd },
   { id: "profit", title: "Biggest 2026 profit", award: "Sharpest Pick", unit: "USD", value: (e) => e.pnlUsd },
@@ -13,7 +13,9 @@ export const ALL_BOARDS: { id: string; title: string; award: string; unit: strin
 ];
 export function entryOf(w: AllWrap): AllEntry {
   return { key: w.key, sol: w.sol, evm: w.evm, platforms: w.active, bets: w.totals.bets, volumeUsd: w.totals.volumeUsd, pnlUsd: w.totals.pnlUsd, bestWinUsd: w.bestWin?.profitUsd ?? 0,
-    pulls: w.platforms.filter((p) => p.status === "ok").reduce((a, p) => a + (p.gacha?.pulls ?? 0), 0), categories: (w.mix ?? []).map((m) => m.cat), personality: w.personality.name, updatedAt: w.generatedAt };
+    pulls: w.platforms.filter((p) => p.status === "ok").reduce((a, p) => a + (p.gacha?.pulls ?? 0), 0), categories: (w.mix ?? []).map((m) => m.cat),
+    combo: w.platforms.filter((p) => p.status === "ok").map((p) => p.name).join(" + "), wallets: [w.sol, w.evm].flatMap((x) => (x ? x.split(",") : [])).length,
+    personality: w.personality.name, updatedAt: w.generatedAt };
 }
 const colsOf = (e: AllEntry) => ({ sol: e.sol, evm: e.evm, bets: e.bets, volumeUsd: e.volumeUsd, pnlUsd: e.pnlUsd, bestWinUsd: e.bestWinUsd, pulls: e.pulls, categories: e.categories?.length ?? 0, platforms: e.platforms?.length ?? 0, personality: e.personality, updatedAt: e.updatedAt });
 let cache: { at: number; list: AllEntry[] } | null = null;

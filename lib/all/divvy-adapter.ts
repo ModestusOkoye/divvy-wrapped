@@ -1,4 +1,17 @@
 import { getWrap } from "../divvy";
+import { store } from "../store";
+
+// A wallet with a long history can outlast the page's time limit. Hand it to a background
+// function (up to 15 min) that finishes the read and caches it; the next visit is instant.
+async function kick(wallet: string) {
+  const base = process.env.URL; if (!base) return;
+  const st = await store(); const mk = `dvwarm/${wallet}`;
+  const last = await st.get(mk).catch(() => null);
+  if (last?.at && Date.now() - last.at < 10 * 60_000) return;
+  await st.set(mk, { at: Date.now() }).catch(() => {});
+  await fetch(`${base}/.netlify/functions/divvy-warm?w=${wallet}`, { method: "POST", signal: AbortSignal.timeout(2000) }).catch(() => {});
+}
+
 import { r2, empty, bump, topN } from "./types";
 import type { ReaderOut, Row } from "./sync";
 
@@ -6,8 +19,9 @@ export async function divvy(wallet: string, deadline: number): Promise<ReaderOut
   const base = { id: "divvy" as const, name: "DivvyBet", chain: "Solana" as const, kind: "Sportsbook" as const, wallet, betsLabel: "slips", pnlSource: "ours" as const,
     pnlHow: "", favLabel: "Top leagues" };
   const t0 = Date.now();
-  const w = await Promise.race([getWrap(wallet), new Promise<null>((r) => setTimeout(() => r(null), Math.max(1000, deadline - Date.now() - 1500)))]).catch(() => null);
-  if (!w) return empty(base, "error", "DivvyBet's data took too long to load.");
+  const w = await Promise.race([getWrap(wallet), new Promise<null>((r) => setTimeout(() => r(null), Math.max(1000, deadline - Date.now() - 3500)))]).catch(() => null);
+  if (!w) await kick(wallet).catch(() => {});
+  if (!w) return empty(base, "error", "DivvyBet is still loading a long betting history for this wallet. Open the wrap again in a minute to finish.");
   if (!w.totalBets) return empty(base, "empty");
   const months = Array(12).fill(0); const lg = new Map<string, { count: number; volumeUsd: number }>(), tm = new Map<string, { count: number; volumeUsd: number }>();
   for (const s of w.slips) {

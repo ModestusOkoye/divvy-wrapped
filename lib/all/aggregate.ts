@@ -61,11 +61,12 @@ function personality(w: Omit<AllWrap, "personality" | "pitch" | "lines">): Perso
     { id: "menace", name: "Category Hopper", line: "Packs at lunch, props at night, a spin before bed.", why: `money in ${w.totals.categories} different categories`, test: w.totals.categories >= 3 },
     { id: "ripper", name: "Pack Ripper", line: "Cards, chaos and one more pull.", why: `${share("gacha")}% of your money went on gacha packs`, test: share("gacha") >= 50 },
     { id: "livewire", name: "Live Wire", line: "Five-minute windows, zero patience.", why: `${Math.round((closerBets / (w.totals.bets || 1)) * 100)}% of everything you did was live Closer windows`, test: closerBets / (w.totals.bets || 1) >= 0.4 },
-    { id: "club", name: "Matchday Regular", line: "If there's a fixture, you've got a position.", why: `${share("sports")}% of your money was on sports`, test: share("sports") >= 50 },
     { id: "oracle", name: "The Oracle", line: "You don't watch the news. You trade it.", why: `${share("prediction")}% of your money was on prediction markets`, test: share("prediction") >= 60 },
     { id: "roller", name: "High Roller", line: "Plinko is a strategy if you believe hard enough.", why: `${share("casino")}% of your money went through casino games`, test: share("casino") >= 40 },
     { id: "gaffer", name: "The Gaffer", line: "You don't back teams. You buy the players.", why: `${share("fantasy")}% of your money was fantasy player shares`, test: share("fantasy") >= 40 },
     { id: "sharp", name: "The Sharp", line: "You read the market better than most.", why: `up ${usd(w.totals.pnlUsd)} overall on ${usd(w.totals.volumeUsd)} in play`, test: w.totals.pnlUsd > 0 && w.totals.volumeUsd >= 500 },
+    { id: "badbeat", name: "Bad Beat Club", line: "Every slip was one goal away from glory.", why: `${n0(w.totals.losses)} losses to ${n0(w.totals.wins)} wins, and you kept coming back`, test: w.totals.pnlUsd < 0 && w.totals.losses > w.totals.wins && w.totals.bets >= 20 },
+    { id: "club", name: "Matchday Regular", line: "If there's a fixture, you've got a position.", why: `${share("sports")}% of your money was on sports`, test: share("sports") >= 50 },
     { id: "machine", name: "Volume Machine", line: "The order book knows your name.", why: `${n0(w.totals.bets)} bets, trades and pulls`, test: w.totals.bets >= 500 },
     { id: "caller", name: "Weekend Caller", line: "In for the big games, out for the rest.", why: `${n0(w.totals.bets)} moves`, test: w.totals.bets >= 20 },
   ];
