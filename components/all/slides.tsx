@@ -95,6 +95,40 @@ export function buildAllSlides(w: AllWrap, x: { standing?: AllStanding | null; a
     );
   } });
 
+  {
+    const lineup = [...ok].sort((a, b) => b.volumeUsd - a.volumeUsd || b.bets - a.bets);
+    const big = lineup.length > 6, rh = big ? 40 : 54;
+    S.push({ id: "lineup", title: "Your lineup", bg: `linear-gradient(175deg, #0d4a36 0%, #072a20 50%, ${C.ink} 100%)`, render: (c) => (
+      <>
+        <div style={F({ position: "absolute", left: 0, right: 0, top: "38%", height: 2 * c.s, background: "rgba(255,255,255,.07)" })} />
+        <div style={F({ position: "absolute", left: "50%", top: "38%", width: 150 * c.s, height: 150 * c.s, marginLeft: -75 * c.s, marginTop: -75 * c.s, borderRadius: 999, border: `${2 * c.s}px solid rgba(255,255,255,.07)` })} />
+        <In c={c} i={0}><Pill c={c} bg={C.amber}>{"Team sheet · 2026"}</Pill></In>
+        <In c={c} i={1} style={{ marginTop: 12 * c.s }}><Big c={c} size={56}>Your</Big></In>
+        <In c={c} i={2}><Big c={c} size={56} color={C.green}>{lineup.length === 1 ? "home ground." : "starting lineup."}</Big></In>
+        <In c={c} i={3} style={{ marginTop: 6 * c.s }}><Txt c={c} size={13} w={600} color="#d6dbe4">{lineup.length === 1 ? `One platform carried your whole year.` : `${lineup.length} platforms made the squad, ranked by money in play.`}</Txt></In>
+        <Spacer />
+        <div style={col({ gap: 6 * c.s })}>
+          {lineup.map((p, i) => {
+            const k = (p.category ?? "sports") as Category;
+            return (
+              <In key={p.id} c={c} i={4 + i} from="left" style={F({ alignItems: "center", gap: 10 * c.s, height: rh * c.s, padding: `0 ${12 * c.s}px 0 ${6 * c.s}px`, borderRadius: 12 * c.s, background: i === 0 ? "#ffffff" : "rgba(255,255,255,.08)", border: i === 0 ? "none" : `${1 * c.s}px solid rgba(255,255,255,.12)` })}>
+                <div style={F({ width: (rh - 12) * c.s, height: (rh - 12) * c.s, borderRadius: 10 * c.s, background: CAT[k].color, alignItems: "center", justifyContent: "center", flexShrink: 0 })}>
+                  <Txt c={c} size={big ? 14 : 18} w={900} color={CAT[k].fg}>{String(i + 1)}</Txt>
+                </div>
+                <div style={col({ flexGrow: 1, minWidth: 0 })}>
+                  <Txt c={c} size={big ? 13.5 : 16} w={900} color={i === 0 ? C.ink : "#fff"}>{p.name}</Txt>
+                  <Txt c={c} size={big ? 9 : 10.5} w={700} color={i === 0 ? "#02060e99" : "#ffffff90"}>{`${CAT[k].short} · ${num(p.bets)} ${p.betsLabel ?? "bets"}`}</Txt>
+                </div>
+                <Txt c={c} size={big ? 13 : 15} w={900} color={i === 0 ? C.ink : "#ffffffe0"}>{money(p.volumeUsd)}</Txt>
+              </In>
+            );
+          })}
+        </div>
+        <Spacer />
+      </>
+    ) });
+  }
+
   // ---------------- 3. the mix ----------------
   if (mix.length) {
     const top = mix[0];
