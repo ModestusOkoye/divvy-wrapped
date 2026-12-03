@@ -9,7 +9,7 @@ export async function GET(req: Request) {
   if (error) return Response.json({ error }, { status: 400 });
   try {
     const w = await getAllWrap(sol, evm, u.searchParams.get("fresh") === "1");
-    await recordAll(w).catch(() => {}); // every opened wrap joins the cross-platform leaderboard
+    await recordAll(w, u.searchParams.get("test") === "1").catch(() => {});
     return Response.json(w, { headers: { "cache-control": "no-store" } });
   } catch (e: any) {
     return Response.json({ error: "Couldn't load the platforms right now. Try again in a moment.", detail: String(e?.message ?? e).slice(0, 200) }, { status: 502 });

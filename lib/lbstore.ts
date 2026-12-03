@@ -1,8 +1,8 @@
 import { store } from "./store";
 import { hasDb, sql, trySql } from "./db";
 
-export type Scope = "all" | "all-demo" | "divvy";
-const BLOB_PREFIX: Record<Scope, string> = { all: "lball/", "all-demo": "lbdemo/", divvy: "lb/" };
+export type Scope = "all" | "all-demo" | "all-test" | "divvy";
+const BLOB_PREFIX: Record<Scope, string> = { all: "lball/", "all-demo": "lbdemo/", "all-test": "lbtest/", divvy: "lb/" };
 type Cols = { sol?: string | null; evm?: string | null; bets?: number; volumeUsd?: number; pnlUsd?: number; bestWinUsd?: number; pulls?: number; categories?: number; platforms?: number; personality?: string | null; updatedAt?: string };
 
 async function blobList(scope: Scope): Promise<{ key: string; entry: any }[]> {
@@ -68,4 +68,17 @@ export async function dbStatus() {
   if (!hasDb()) return { db: "none" };
   const r = await trySql(`SELECT (SELECT count(*) FROM wallets)::int AS wallets, (SELECT count(*) FROM bets)::int AS bets, (SELECT count(*) FROM sync_state)::int AS syncs, (SELECT count(*) FROM wrap_cache)::int AS wraps, (SELECT count(*) FROM leaderboard)::int AS leaderboard`, [], 4000);
   return r ? { db: "ok", ...r[0] } : { db: "error" };
+}
+
+export async function lbDelete(scope: Scope, keys: string[] | "all") {
+  let n = 0;
+  if (hasDb()) {
+    const r = keys === "all" ? await sql(`DELETE FROM leaderboard WHERE scope = $1 RETURNING key`, [scope], 8000) : await sql(`DELETE FROM leaderboard WHERE scope = $1 AND key = ANY($2::text[]) RETURNING key`, [scope, keys], 8000);
+    n = r.length;
+    await sql(`INSERT INTO app_meta (key, value) VALUES ($1, '{}'::jsonb) ON CONFLICT (key) DO NOTHING`, [`blobs-migrated:${scope}`], 3000);
+  }
+  const s = await store();
+  const ks = keys === "all" ? (await s.list(BLOB_PREFIX[scope]).catch(() => [] as string[])) : keys.map((k) => BLOB_PREFIX[scope] + k);
+  await Promise.all(ks.map((k) => s.delete(k).catch(() => {})));
+  return n;
 }

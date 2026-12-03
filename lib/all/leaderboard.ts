@@ -17,9 +17,10 @@ export function entryOf(w: AllWrap): AllEntry {
 }
 const colsOf = (e: AllEntry) => ({ sol: e.sol, evm: e.evm, bets: e.bets, volumeUsd: e.volumeUsd, pnlUsd: e.pnlUsd, bestWinUsd: e.bestWinUsd, pulls: e.pulls, categories: e.categories?.length ?? 0, platforms: e.platforms?.length ?? 0, personality: e.personality, updatedAt: e.updatedAt });
 let cache: { at: number; list: AllEntry[] } | null = null;
-export async function recordAll(w: AllWrap) {
+export async function recordAll(w: AllWrap, test = false) {
   if (!w.totals.bets) return;
   const e = entryOf(w);
+  if (test) { await lbPut("all-test", w.key, e, colsOf(e)); return; }
   if (w.demo) { await lbPut("all-demo", w.key, e, colsOf(e)); return; }
   await lbPut("all", w.key, e, colsOf(e)); cache = null;
 }
@@ -34,7 +35,7 @@ export function allBoards(list: AllEntry[], n = 10) {
 }
 export type AllStanding = { population: number; volumeMoreThanPct: number | null; ranks: { id: string; title: string; award: string; rank: number | null; of: number }[]; badges: string[]; demo?: boolean };
 export async function demoStanding(list: AllEntry[], key: string): Promise<AllStanding | null> {
-  const d: AllEntry | null = await lbGet("all-demo", key, colsOf); if (!d) return null;
+  const d: AllEntry | null = (await lbGet("all-test", key, colsOf)) ?? (await lbGet("all-demo", key, colsOf)); if (!d) return null;
   const st = allStanding([...list.filter((e) => e.key !== key), d], key); if (!st) return null;
   return { ...st, population: st.population - 1, badges: [], demo: true };
 }

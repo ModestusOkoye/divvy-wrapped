@@ -6,7 +6,7 @@ import { parseWallets } from "@/lib/all/params";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 26;
-type SP = { sol?: string; evm?: string; slide?: string; static?: string; demo?: string };
+type SP = { sol?: string; evm?: string; slide?: string; static?: string; demo?: string; test?: string };
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<SP> }): Promise<Metadata> {
   const sp = await searchParams; const { sol, evm, error } = parseWallets(sp as any);
@@ -16,9 +16,9 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 }
 
 // Wait briefly on the server so cached wraps render instantly; otherwise the client loads it (with a loading screen).
-async function initialWrap(sol: string | null, evm: string | null) {
+async function initialWrap(sol: string | null, evm: string | null, test = false) {
   const t = new Promise<null>((r) => setTimeout(() => r(null), 6000));
-  try { return await Promise.race([getAllWrap(sol, evm).then(async (w) => { await recordAll(w).catch(() => {}); return w; }), t]); } catch { return null; }
+  try { return await Promise.race([getAllWrap(sol, evm).then(async (w) => { await recordAll(w, test).catch(() => {}); return w; }), t]); } catch { return null; }
 }
 
 export default async function Page({ searchParams }: { searchParams: Promise<SP> }) {
@@ -27,11 +27,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
     <main className="land grain"><div className="land-top"><a href="/all"><img src="/brand/divvy-logo.svg" alt="Divvy" /></a></div>
       <h1 style={{ marginTop: "10vh", fontSize: 72 }}>Offside.</h1><p className="lead">{error}</p><a className="btn primary" style={{ marginTop: 20 }} href="/all">Back</a></main>
   );
-  const initial = await initialWrap(sol, evm);
+  const initial = await initialWrap(sol, evm, sp.test === "1");
   const q = [sol ? `sol=${sol}` : "", evm ? `evm=${evm}` : ""].filter(Boolean).join("&");
   return (
     <>
-      <AllStory sol={sol} evm={evm} initial={initial} startAt={sp.slide ? Number(sp.slide) : 0} still={sp.static === "1"} demo={sp.demo === "1"} />
+      <AllStory sol={sol} evm={evm} initial={initial} startAt={sp.slide ? Number(sp.slide) : 0} still={sp.static === "1"} demo={sp.demo === "1"} test={sp.test === "1"} />
       <div className="nojs-fallback">
         This browser seems to be blocking the animated wrap. <a href={`/api/all/card?${q}&slide=recap`}>Open your wrap as an image</a>, or tap ⋯ and choose “Open in browser”.
       </div>

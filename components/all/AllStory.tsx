@@ -11,8 +11,8 @@ const LONG = new Set(["mix", "bottom", "lines", "rank", "months"]);
 const dur = (id: string) => (LONG.has(id) ? 9000 : 6500);
 const TOP = 60, BOTTOM = 92;
 
-export default function AllStory({ sol, evm, initial = null, startAt = 0, still = false, demo = false }: { sol: string | null; evm: string | null; initial?: AllWrap | null; startAt?: number; still?: boolean; demo?: boolean }) {
-  const qs = [sol ? `sol=${sol}` : "", evm ? `evm=${evm}` : "", demo ? "demo=1" : ""].filter(Boolean).join("&");
+export default function AllStory({ sol, evm, initial = null, startAt = 0, still = false, demo = false, test = false }: { sol: string | null; evm: string | null; initial?: AllWrap | null; startAt?: number; still?: boolean; demo?: boolean; test?: boolean }) {
+  const qs = [sol ? `sol=${sol}` : "", evm ? `evm=${evm}` : "", demo ? "demo=1" : "", test ? "test=1" : ""].filter(Boolean).join("&");
   const wallet = [sol, evm].filter(Boolean).join("+");
   const [raw, setData] = useState<AllWrap | null>(initial);
   const data = useMemo(() => (raw ? { ...raw, demo: raw.demo ?? (demo ? "public wallets" : undefined) } : null), [raw, demo]);
